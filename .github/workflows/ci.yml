@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint firewall script
+        run: shellcheck --severity=warning .devcontainer/init-firewall.sh
+
+      - name: Validate devcontainer.json
+        run: jq empty .devcontainer/devcontainer.json
