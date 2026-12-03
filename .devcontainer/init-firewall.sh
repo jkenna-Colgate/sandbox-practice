@@ -38,14 +38,19 @@ else
 fi
 
 # First allow DNS and localhost before any restrictions
-# Allow outbound DNS
-iptables -A OUTPUT -p udp --dport 53 -j ACCEPT
-# Allow inbound DNS responses
-iptables -A INPUT -p udp --sport 53 -j ACCEPT
-# Allow outbound SSH
-iptables -A OUTPUT -p tcp --dport 22 -j ACCEPT
-# Allow inbound SSH responses
-iptables -A INPUT -p tcp --sport 22 -m state --state ESTABLISHED -j ACCEPT
+# Allow DNS only to the resolvers this container is configured to use.
+# Allowing port 53 to any address would be an open channel to any server.
+DNS_SERVERS=$(awk '/^nameserver/ {print $2}' /etc/resolv.conf | grep -E '^[0-9]+(\.[0-9]+){3}$' || true)
+if [ -z "$DNS_SERVERS" ]; then
+    echo "ERROR: No IPv4 nameserver found in /etc/resolv.conf"
+    exit 1
+fi
+for ns in $DNS_SERVERS; do
+    echo "Allowing DNS to $ns"
+    iptables -A OUTPUT -p udp -d "$ns" --dport 53 -j ACCEPT
+    iptables -A INPUT -p udp -s "$ns" --sport 53 -j ACCEPT
+done
+# No general SSH rule: SSH to GitHub is covered by the allowed-domains rule below.
 # Allow localhost
 iptables -A INPUT -i lo -j ACCEPT
 iptables -A OUTPUT -o lo -j ACCEPT
